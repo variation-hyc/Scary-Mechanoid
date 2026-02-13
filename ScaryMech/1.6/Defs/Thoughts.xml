@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ThoughtDef>
+        <defName>ScaredBaby</defName>
+        <durationDays>0.5</durationDays>
+        <stackLimit>1</stackLimit>
+        <developmentalStageFilter>Baby, Child</developmentalStageFilter>
+        <stages>
+            <li>
+                <label>被可怕的东西追赶</label>
+                <description>哇啊啊——那是什么东西！</description>
+                <baseMoodEffect>-10</baseMoodEffect>
+            </li>
+        </stages>
+    </ThoughtDef>
+</Defs>

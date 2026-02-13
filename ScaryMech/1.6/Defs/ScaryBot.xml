@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ThingDef ParentName="LightMechanoid">
+        <defName>Mech_Intimidator</defName>
+        <label>intimidator</label>
+        <description>一个用于恐吓的机器人</description>
+        <statBases>
+            <MoveSpeed>5.0</MoveSpeed>
+        </statBases>
+        <tools>
+            <li>
+                <label>head</label>
+                <capacities>
+                    <li>Blunt</li>
+                </capacities>
+                <power>1</power>
+                <cooldownTime>2.0</cooldownTime>
+                <linkedBodyPartsGroup>HeadAttackTool</linkedBodyPartsGroup>
+                <ensureLinkedBodyPartsGroupAlwaysUsable>true</ensureLinkedBodyPartsGroupAlwaysUsable>
+            </li>
+        </tools>
+        <race>
+            <renderTree>Mech_Intimidator_Tree</renderTree>
+            <fleshType>Mechanoid</fleshType>
+            <lifeStageAges>
+                <li>
+                    <def>MechanoidFullyFormed</def>
+                    <minAge>0</minAge>
+                    <soundWounded>Pawn_Mech_Militor_Wounded</soundWounded>
+                    <soundDeath>Pawn_Mech_Militor_Death</soundDeath>
+                    <soundCall>Pawn_Mech_Militor_Call</soundCall>
+                </li>
+            </lifeStageAges>
+        </race>
+        <comps>
+            <li Class="ScaryMech.CompPropertiesIntimidator">
+                <ScareRadius>15</ScareRadius>
+                <ScaryGraphicsPath>Things/Pawn/Mechanoid/Scary/ScaryBotScare</ScaryGraphicsPath>
+                <uiIconPath>UI/Commands/ScareMode/ScareMode</uiIconPath>
+                <ScarySound>ScarySound</ScarySound>
+                <EffectInterval>30</EffectInterval>
+            </li>
+        </comps>
+    </ThingDef>
+
+    <PawnKindDef ParentName="LightMechanoidKind">
+        <defName>Mech_Intimidator</defName>
+        <label>Intimidator</label>
+        <race>Mech_Intimidator</race>
+        <combatPower>1</combatPower>
+        <lifeStages>
+            <li>
+                <bodyGraphicData>
+                    <texPath>Things/Pawn/Mechanoid/Normal/ScaryBotNormal</texPath>
+                    <shaderType>CutoutWithOverlay</shaderType>
+                    <graphicClass>Graphic_Multi</graphicClass>
+                    <drawSize>1.5</drawSize>
+                    <shadowData>
+                        <volume>(0.3, 0.4, 0.3)</volume>
+                        <offset>(0,0,-0.25)</offset>
+                    </shadowData>
+                </bodyGraphicData>
+            </li>
+        </lifeStages>
+    </PawnKindDef>
+
+    <SoundDef>
+        <defName>ScarySound</defName>
+        <context>MapOnly</context>
+        <maxSimultaneous>1</maxSimultaneous>
+        <priorityMode>PrioritizeExisting</priorityMode>
+        <sustain>true</sustain>
+        <sustainFadeoutTime>0.5</sustainFadeoutTime>
+        <subSounds>
+            <li>
+                <muteWhenPaused>True</muteWhenPaused>
+                <grains>
+                    <li Class="AudioGrain_Clip">
+                        <clipPath>ScaryBot/ScareLoop</clipPath>
+                    </li>
+                </grains>
+                <volumeRange>30</volumeRange>
+                <distRange>10~30</distRange>
+            </li>
+        </subSounds>
+    </SoundDef>
+
+    <RecipeDef ParentName="LightMechanoidRecipe">
+        <defName>GestateIntimidator</defName>
+        <label>gestate intimidator</label>
+        <description>Gestate an intimidator mechanoid.</description>
+        <jobString>Gestating mechanoid.</jobString>
+        <workAmount>600</workAmount>
+        <gestationCycles>1</gestationCycles>
+
+        <ingredients>
+            <li>
+                <filter>
+                    <thingDefs>
+                        <li>Steel</li>
+                    </thingDefs>
+                </filter>
+                <count>50</count> 
+            </li>
+            <li>
+                <filter>
+                    <thingDefs>
+                        <li>ComponentIndustrial</li>
+                    </thingDefs>
+                </filter>
+                <count>1</count>
+            </li>
+            <li>
+                <filter>
+                    <thingDefs>
+                        <li>SubcoreBasic</li>
+                    </thingDefs>
+                </filter>
+                <count>1</count>
+            </li>
+        </ingredients>
+
+        <products>
+            <Mech_Intimidator>1</Mech_Intimidator>
+        </products>
+
+        <descriptionHyperlinks>
+            <ThingDef>Mech_Intimidator</ThingDef>
+            <PawnKindDef>Mech_Intimidator</PawnKindDef>
+        </descriptionHyperlinks>
+    </RecipeDef>
+
+    <PawnRenderTreeDef>
+        <defName>Mech_Intimidator_Tree</defName>
+        <root Class="PawnRenderNodeProperties_Parent">
+            <debugLabel>Root</debugLabel>
+            <tagDef>Root</tagDef>
+            <children>
+                <li>
+                    <nodeClass>ScaryMech.PawnRenderNodeShifter</nodeClass>
+                    <tagDef>Body</tagDef>
+                    <texPath>Things/Pawn/Mechanoid/Scary/ScaryBotScare</texPath>
+                    <pawnType>Any</pawnType>
+                </li>
+            </children>
+        </root>
+    </PawnRenderTreeDef>
+
+
+</Defs>
