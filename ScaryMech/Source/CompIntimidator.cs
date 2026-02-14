@@ -144,17 +144,21 @@ namespace ScaryMech
             // 优化：只获取附近的 Pawn，而不是全图遍历 (如果地图人很多，全图遍历很慢)
             // 但 RimWorld API 通常只能遍历 mapPawns.AllHumanlikeSpawned
             // 这里保持原样即可，除非你需要极致优化
-            List<Pawn> pawns = map.mapPawns.AllHumanlikeSpawned;
+            List<Pawn> pawns = map.mapPawns.AllPawns;
             
             for (int i = 0; i < pawns.Count; i++)
             {
                 Pawn target = pawns[i];
-                // 必须是婴儿或儿童
-                if (!target.DevelopmentalStage.Juvenile()) continue;
+                if (target.RaceProps == null || !target.RaceProps.Humanlike) continue;
+                // 必须是新生儿/婴儿/儿童
+                if (!(target.DevelopmentalStage.Juvenile() || target.DevelopmentalStage.Newborn())) continue;
+                if (target.MapHeld != map) continue;
+                IntVec3 targetPos = target.Spawned ? target.Position : target.PositionHeld;
+                if (!targetPos.IsValid) continue;
                 // 距离判断 (平方距离比开根号快)
-                if (target.Position.DistanceToSquared(this.parent.Position) > radius * radius) continue;
+                if (targetPos.DistanceToSquared(this.parent.Position) > radius * radius) continue;
                 // 视线判断 (昂贵操作，放在最后)
-                if (!GenSight.LineOfSight(this.parent.Position, target.Position, map)) continue;
+                if (!GenSight.LineOfSight(this.parent.Position, targetPos, map)) continue;
                 
                 ApplyScareEffect(target);
             }
@@ -162,18 +166,25 @@ namespace ScaryMech
 
         private void ApplyScareEffect(Pawn victim)
         {
-            if (victim.Downed || victim.Dead) return;
+            if (victim.Dead) return;
+            if (victim.Downed && !(victim.DevelopmentalStage.Baby() || victim.DevelopmentalStage.Newborn())) return;
             
             ApplyScareMood(victim);
             ApplyScareHediff(victim);
             
             if (victim.Faction == Faction.OfPlayer)
             {
-                ScareFriendlyChild(victim);
+                if (victim.DevelopmentalStage.Newborn())
+                {
+                    TryCrying(victim);
+                    return;
+                }
+
+                TryRunning(victim);
             }
             else
             {
-                ScareEnemyChild(victim);
+                TryCrying(victim);
             }
         }
 
@@ -197,7 +208,7 @@ namespace ScaryMech
             }
         }
         
-        private void ScareFriendlyChild(Pawn victim)
+        private void TryRunning(Pawn victim)
         {
             IntVec3 fleeDest = CellFinderLoose.GetFleeDest(victim, new List<Thing> { this.parent }, 23f);
             
@@ -209,11 +220,11 @@ namespace ScaryMech
             }
             else
             {
-                ScareEnemyChild(victim);
+                TryCrying(victim);
             }
         }
 
-        private void ScareEnemyChild(Pawn victim)
+        private void TryCrying(Pawn victim)
         {
             // 尝试获取 Crying 状态，如果没有定义则回退到 Wander_Psychotic
             MentalStateDef stateToApply = DefDatabase<MentalStateDef>.GetNamed("Crying", false) 
