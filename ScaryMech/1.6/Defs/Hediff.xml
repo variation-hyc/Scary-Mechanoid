@@ -2,8 +2,8 @@
 <Defs>
     <HediffDef>
         <defName>ScaredByMech</defName>
-        <label>好怕怕</label>
-        <description>受到恐吓机器人的惊吓</description>
+        <label>Terrified</label>
+        <description>Frightened by an intimidator mechanoid.</description>
         <isBad>true</isBad>
         <hediffClass>HediffWithComps</hediffClass>
         <stages>

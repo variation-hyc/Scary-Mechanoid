@@ -1,1 +1,1 @@
-# ScaryMech（恐吓机器人）
+# ScaryMech (Intimidator Mechanoid)

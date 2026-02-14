@@ -8,7 +8,7 @@ using Verse.AI;
 
 namespace ScaryMech
 {
-    // 1. 确保这里的字段名和 XML 里的 defName 完全一致
+    // Ensure these field names match defName entries in XML.
     [DefOf]
     public static class ScaryDefOf
     {
@@ -60,8 +60,7 @@ namespace ScaryMech
         {
             base.PostSpawnSetup(respawningAfterLoad);
             
-            // 恐吓贴图与 UI 图标都改为懒加载，避免加载存档时的异步线程访问 Unity 资源
-            // UI 图标改为懒加载，避免在异步加载线程里访问 Unity 资源
+            // Scare graphic and UI icon are lazy-loaded to avoid Unity resource access on async load threads.
         }
 
         public override void CompTick()
@@ -73,26 +72,24 @@ namespace ScaryMech
                 CleanupMoteCache();
             }
             
-            // 3. 修正：声音逻辑重写
-            // 不要在这里写 if (!IsIntimidating) return; 否则无法停止声音
+            // Sound logic: do not early-return on !IsIntimidating or the sustainer won't stop correctly.
             
             if (this.IsIntimidating && this.parent.Spawned)
             {
-                // A. 维持声音
+                // Maintain sustained sound.
                 if (_scarySoundSustainer == null || _scarySoundSustainer.Ended)
                 {
-                    // 只有当声音定义了且支持 sustain 时才创建
+                    // Only create if a sustain-capable sound is defined.
                     if (Props.ScarySound != null && Props.ScarySound.sustain)
                     {
                         SoundInfo info = SoundInfo.InMap(this.parent, MaintenanceType.PerTick);
                         _scarySoundSustainer = Props.ScarySound.TrySpawnSustainer(info);
                     }
                 }
-                // 每一帧都必须调用 Maintain
+                // Maintain must be called every tick.
                 _scarySoundSustainer?.Maintain();
 
-                // B. 执行恐吓逻辑 (每 N tick 执行一次)
-                // 增加 HashOffset 防止所有机器人在同一帧计算，减少卡顿
+                // Run scare logic every N ticks. HashInterval reduces same-tick spikes.
                 if (this.parent.IsHashIntervalTick(Props.EffectInterval > 0 ? Props.EffectInterval : 60))
                 {
                     DoScaryLogic();
@@ -100,7 +97,7 @@ namespace ScaryMech
             }
             else
             {
-                // C. 停止声音 (当模式关闭 或 机器人消失时)
+                // Stop sound when mode is off or parent is despawned.
                 if (_scarySoundSustainer != null && !_scarySoundSustainer.Ended)
                 {
                     _scarySoundSustainer.End();
@@ -168,7 +165,7 @@ namespace ScaryMech
                     Pawn target = things[t] as Pawn;
                     if (target == null) continue;
                     if (target.RaceProps == null || !target.RaceProps.Humanlike) continue;
-                    // 必须是新生儿/婴儿/儿童
+                    // Only newborn/baby/child.
                     if (!(target.DevelopmentalStage.Juvenile() || target.DevelopmentalStage.Newborn())) continue;
                     if (!_tmpScarePawns.Add(target)) continue;
 
@@ -244,7 +241,7 @@ namespace ScaryMech
             if (victim.needs?.mood == null) return;
             if (victim.needs.mood.thoughts?.memories == null) return;
             
-            // 4. 修正：直接使用 DefOf，不要用 GetNamed
+            // Use DefOf directly; avoid GetNamed.
             if (ScaryDefOf.ScaredBaby != null &&
                 victim.needs.mood.thoughts.memories.GetFirstMemoryOfDef(ScaryDefOf.ScaredBaby) == null)
             {
@@ -254,7 +251,7 @@ namespace ScaryMech
         
         private void ApplyScareHediff(Pawn victim)
         {
-            // 4. 修正：直接使用 DefOf
+            // Use DefOf directly.
             if (ScaryDefOf.ScaredByMech != null &&
                 !victim.health.hediffSet.HasHediff(ScaryDefOf.ScaredByMech))
             {
@@ -286,7 +283,7 @@ namespace ScaryMech
 
         private void TryCrying(Pawn victim)
         {
-            // 尝试获取 Crying 状态，如果没有定义则回退到 Wander_Psychotic
+            // Try Crying mental state; fall back to Wander_Psychotic if missing.
             MentalStateDef stateToApply = DefDatabase<MentalStateDef>.GetNamed("Crying", false) 
                                           ?? MentalStateDefOf.Wander_Psychotic;
 
@@ -294,11 +291,14 @@ namespace ScaryMech
             {
                 victim.mindState.mentalStateHandler.TryStartMentalState(
                     stateToApply,
-                    "ScaredByMech".Translate(),
+                    "ScaryMech.ScareReason".Translate(),
                     true
                 );
                 
-                string text = (stateToApply.defName == "Crying") ? "Waaaaah!" : "Scared Stiff";
+                bool isCrying = stateToApply.defName == "Crying";
+                string text = isCrying
+                    ? "ScaryMech.MoteCrying".Translate()
+                    : "ScaryMech.MoteScaredStiff".Translate();
                 TryThrowScareMote(victim, text, Color.red);
             }
         }
@@ -360,8 +360,8 @@ namespace ScaryMech
 
                 yield return new Command_Toggle
                 {
-                    defaultLabel = "恐吓模式",
-                    defaultDesc = "开启后，机械体发出骇人笑声并恐吓附近的幼儿",
+                    defaultLabel = "ScaryMech.ToggleLabel".Translate(),
+                    defaultDesc = "ScaryMech.ToggleDesc".Translate(),
                     icon = _cachedUIIcon ?? TexCommand.Attack,
                     isActive = () => this.IsIntimidating, 
                     toggleAction = () => 
@@ -369,12 +369,11 @@ namespace ScaryMech
                         this.IsIntimidating = !this.IsIntimidating;
                         pawn.Drawer.renderer.SetAllGraphicsDirty();
                         
-                        // Gizmo 里不需要处理声音的 Start/End，
-                        // 全部交给 CompTick 里的状态机处理，这样最稳健。
+                        // Sound start/stop is handled in CompTick's state machine.
                         
                         if (this.IsIntimidating)
                         {
-                            Log.Message("[ScaryMech] 恐吓模式已开启！"); 
+                            Log.Message("ScaryMech.ToggleEnabledMessage".Translate());
                         }
                     }
                 };

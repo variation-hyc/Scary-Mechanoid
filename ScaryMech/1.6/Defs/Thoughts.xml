@@ -7,8 +7,8 @@
         <developmentalStageFilter>Baby, Child</developmentalStageFilter>
         <stages>
             <li>
-                <label>被可怕的东西追赶</label>
-                <description>哇啊啊——那是什么东西！</description>
+                <label>Chased by something scary</label>
+                <description>Waaah — what is that thing?!</description>
                 <baseMoodEffect>-10</baseMoodEffect>
             </li>
         </stages>

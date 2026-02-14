@@ -3,7 +3,7 @@
     <ThingDef ParentName="LightMechanoid">
         <defName>Mech_Intimidator</defName>
         <label>intimidator</label>
-        <description>一个用于恐吓的机器人</description>
+        <description>A mechanoid designed to intimidate.</description>
         <statBases>
             <MoveSpeed>5.0</MoveSpeed>
         </statBases>
