@@ -48,6 +48,13 @@ namespace ScaryMech
         public Graphic CachedScaryMat = null;
         private Texture2D _cachedUIIcon = null;
         private Sustainer _scarySoundSustainer;
+        private const int UnspawnedScanInterval = 240;
+        private readonly HashSet<Pawn> _tmpScarePawns = new HashSet<Pawn>();
+        private const int ScareMoteCooldownTicks = 120;
+        private const int ScareMoteCleanupInterval = 600;
+        private readonly Dictionary<Pawn, int> _lastScareMoteTick = new Dictionary<Pawn, int>();
+        private readonly List<Pawn> _tmpMoteCleanup = new List<Pawn>();
+        private readonly List<Thing> _tmpThreats = new List<Thing>(1);
 
         public override void PostSpawnSetup(bool respawningAfterLoad)
         {
@@ -60,6 +67,11 @@ namespace ScaryMech
         public override void CompTick()
         {
             base.CompTick();
+
+            if (this.parent.IsHashIntervalTick(ScareMoteCleanupInterval))
+            {
+                CleanupMoteCache();
+            }
             
             // 3. 修正：声音逻辑重写
             // 不要在这里写 if (!IsIntimidating) return; 否则无法停止声音
@@ -141,25 +153,64 @@ namespace ScaryMech
             Map map = this.parent.Map;
             if (map == null) return;
 
-            // 优化：只获取附近的 Pawn，而不是全图遍历 (如果地图人很多，全图遍历很慢)
-            // 但 RimWorld API 通常只能遍历 mapPawns.AllHumanlikeSpawned
-            // 这里保持原样即可，除非你需要极致优化
-            List<Pawn> pawns = map.mapPawns.AllPawns;
-            
+            Room mechRoom = this.parent.GetRoom();
+            _tmpScarePawns.Clear();
+
+            int cells = GenRadial.NumCellsInRadius(radius);
+            for (int i = 0; i < cells; i++)
+            {
+                IntVec3 cell = this.parent.Position + GenRadial.RadialPattern[i];
+                if (!cell.InBounds(map)) continue;
+
+                List<Thing> things = map.thingGrid.ThingsListAt(cell);
+                for (int t = 0; t < things.Count; t++)
+                {
+                    Pawn target = things[t] as Pawn;
+                    if (target == null) continue;
+                    if (target.RaceProps == null || !target.RaceProps.Humanlike) continue;
+                    // 必须是新生儿/婴儿/儿童
+                    if (!(target.DevelopmentalStage.Juvenile() || target.DevelopmentalStage.Newborn())) continue;
+                    if (!_tmpScarePawns.Add(target)) continue;
+
+                    Room targetRoom = target.GetRoom();
+                    if (mechRoom != null && targetRoom != null)
+                    {
+                        if (targetRoom != mechRoom) continue;
+                    }
+
+                    ApplyScareEffect(target);
+                }
+            }
+
+            if (this.parent.IsHashIntervalTick(UnspawnedScanInterval))
+            {
+                ScanUnspawnedBabies(map, radius, mechRoom);
+            }
+        }
+
+        private void ScanUnspawnedBabies(Map map, float radius, Room mechRoom)
+        {
+            List<Pawn> pawns = map.mapPawns.AllPawnsUnspawned;
+            if (pawns == null || pawns.Count == 0) return;
+
+            float radiusSqr = radius * radius;
             for (int i = 0; i < pawns.Count; i++)
             {
                 Pawn target = pawns[i];
                 if (target.RaceProps == null || !target.RaceProps.Humanlike) continue;
-                // 必须是新生儿/婴儿/儿童
                 if (!(target.DevelopmentalStage.Juvenile() || target.DevelopmentalStage.Newborn())) continue;
                 if (target.MapHeld != map) continue;
-                IntVec3 targetPos = target.Spawned ? target.Position : target.PositionHeld;
+
+                IntVec3 targetPos = target.PositionHeld;
                 if (!targetPos.IsValid) continue;
-                // 距离判断 (平方距离比开根号快)
-                if (targetPos.DistanceToSquared(this.parent.Position) > radius * radius) continue;
-                // 视线判断 (昂贵操作，放在最后)
-                if (!GenSight.LineOfSight(this.parent.Position, targetPos, map)) continue;
-                
+                if (targetPos.DistanceToSquared(this.parent.Position) > radiusSqr) continue;
+
+                Room targetRoom = RegionAndRoomQuery.RoomAt(targetPos, map);
+                if (mechRoom != null && targetRoom != null)
+                {
+                    if (targetRoom != mechRoom) continue;
+                }
+
                 ApplyScareEffect(target);
             }
         }
@@ -174,7 +225,7 @@ namespace ScaryMech
             
             if (victim.Faction == Faction.OfPlayer)
             {
-                if (victim.DevelopmentalStage.Newborn())
+                if (victim.DevelopmentalStage.Newborn() || victim.DevelopmentalStage.Baby())
                 {
                     TryCrying(victim);
                     return;
@@ -191,9 +242,11 @@ namespace ScaryMech
         private void ApplyScareMood(Pawn victim)
         {
             if (victim.needs?.mood == null) return;
+            if (victim.needs.mood.thoughts?.memories == null) return;
             
             // 4. 修正：直接使用 DefOf，不要用 GetNamed
-            if (ScaryDefOf.ScaredBaby != null)
+            if (ScaryDefOf.ScaredBaby != null &&
+                victim.needs.mood.thoughts.memories.GetFirstMemoryOfDef(ScaryDefOf.ScaredBaby) == null)
             {
                 victim.needs.mood.thoughts.memories.TryGainMemory(ScaryDefOf.ScaredBaby);
             }
@@ -202,7 +255,8 @@ namespace ScaryMech
         private void ApplyScareHediff(Pawn victim)
         {
             // 4. 修正：直接使用 DefOf
-            if (ScaryDefOf.ScaredByMech != null)
+            if (ScaryDefOf.ScaredByMech != null &&
+                !victim.health.hediffSet.HasHediff(ScaryDefOf.ScaredByMech))
             {
                 victim.health.AddHediff(ScaryDefOf.ScaredByMech);
             }
@@ -210,12 +264,18 @@ namespace ScaryMech
         
         private void TryRunning(Pawn victim)
         {
-            IntVec3 fleeDest = CellFinderLoose.GetFleeDest(victim, new List<Thing> { this.parent }, 23f);
+            _tmpThreats.Clear();
+            _tmpThreats.Add(this.parent);
+            IntVec3 fleeDest = CellFinderLoose.GetFleeDest(victim, _tmpThreats, 23f);
             
             if (fleeDest.IsValid) 
             {
                 Job job = JobMaker.MakeJob(JobDefOf.FleeAndCower, fleeDest, this.parent);
-                victim.jobs.TryTakeOrderedJob(job, JobTag.Escaping);
+                bool started = victim.jobs.TryTakeOrderedJob(job, JobTag.Escaping);
+                if (!started)
+                {
+                    TryCrying(victim);
+                }
                 // MoteMaker.ThrowText(victim.DrawPos, victim.Map, "Run away!", Color.white);
             }
             else
@@ -239,7 +299,42 @@ namespace ScaryMech
                 );
                 
                 string text = (stateToApply.defName == "Crying") ? "Waaaaah!" : "Scared Stiff";
-                MoteMaker.ThrowText(victim.DrawPos, victim.Map, text, Color.red);
+                TryThrowScareMote(victim, text, Color.red);
+            }
+        }
+
+        private void TryThrowScareMote(Pawn victim, string text, Color color)
+        {
+            if (victim == null || victim.Map == null) return;
+
+            int now = Find.TickManager.TicksGame;
+            if (_lastScareMoteTick.TryGetValue(victim, out int lastTick) &&
+                now - lastTick < ScareMoteCooldownTicks)
+            {
+                return;
+            }
+
+            _lastScareMoteTick[victim] = now;
+            MoteMaker.ThrowText(victim.DrawPos, victim.Map, text, color);
+        }
+
+        private void CleanupMoteCache()
+        {
+            if (_lastScareMoteTick.Count == 0) return;
+
+            _tmpMoteCleanup.Clear();
+            foreach (var kvp in _lastScareMoteTick)
+            {
+                Pawn pawn = kvp.Key;
+                if (pawn == null || pawn.Destroyed || pawn.Dead || pawn.MapHeld == null)
+                {
+                    _tmpMoteCleanup.Add(pawn);
+                }
+            }
+
+            for (int i = 0; i < _tmpMoteCleanup.Count; i++)
+            {
+                _lastScareMoteTick.Remove(_tmpMoteCleanup[i]);
             }
         }
 

@@ -54,7 +54,7 @@
                     <texPath>Things/Pawn/Mechanoid/Normal/ScaryBotNormal</texPath>
                     <shaderType>CutoutWithOverlay</shaderType>
                     <graphicClass>Graphic_Multi</graphicClass>
-                    <drawSize>1.5</drawSize>
+                    <drawSize>2.0</drawSize>
                     <shadowData>
                         <volume>(0.3, 0.4, 0.3)</volume>
                         <offset>(0,0,-0.25)</offset>
