@@ -93,7 +93,7 @@
         <workAmount>600</workAmount>
         <gestationCycles>1</gestationCycles>
 
-        <ingredients>
+        <ingredients Inherit="False">
             <li>
                 <filter>
                     <thingDefs>
